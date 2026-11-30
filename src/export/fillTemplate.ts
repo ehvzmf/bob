@@ -31,11 +31,12 @@ export async function buildExportWorkbook(entries: Entry[], file: File, meta: Ex
   const totalRow = 35 + extraRows
 
   if (extraRows > 0) {
-    const source = findRow(doc, ns, 34)
     const oldTotal = findRow(doc, ns, 35)
-    if (!source || !oldTotal) throw new Error('템플릿의 기본 행 구조를 찾지 못했어요.')
+    if (!oldTotal) throw new Error('템플릿의 기본 합계 행 구조를 찾지 못했어요.')
 
     for (let rowNo = 35; rowNo < 35 + extraRows; rowNo++) {
+      const source = findRow(doc, ns, 33)
+      if (!source) continue
       const clone = source.cloneNode(true) as Element
       clone.setAttribute('r', String(rowNo))
       clone.querySelectorAll('*').forEach((node) => {

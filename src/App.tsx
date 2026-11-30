@@ -149,7 +149,9 @@ function Ledger({ st, today, open }: { st: State; today: string; open: (s: Sheet
     }
     if (!window.confirm(`${month.replace('-', '년 ')}월 내역 ${list.length}건을 엑셀로 내보낼까요?`)) return
     try {
-      await buildExportWorkbook(list, templateFile, { month, submitterName: st.settings.submitterName, accountTitle: st.settings.accountTitle }, `corp-card-${month}.xlsx`)
+      const [, monthNumber] = month.split('-')
+      const safeName = st.settings.submitterName.replace(/[\\/:*?"<>|]/g, '').trim()
+      await buildExportWorkbook(list, templateFile, { month, submitterName: st.settings.submitterName, accountTitle: st.settings.accountTitle }, `${Number(monthNumber)}월 법인카드 사용내역서_${safeName || '이름없음'}.xlsx`)
     } catch (e) {
       alert(e instanceof Error ? e.message : '내보내기 중 문제가 발생했어요.')
     }
