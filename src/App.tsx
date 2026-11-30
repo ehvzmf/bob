@@ -157,8 +157,8 @@ function Ledger({ st, today, open }: { st: State; today: string; open: (s: Sheet
     }
   }
   return (
-    <>
-      <div className="row split"><button className="ghost" onClick={() => shift(-1)}>이전</button><h1 className="month">{month.replace('-', '년 ')}월</h1><button className="ghost" onClick={() => shift(1)}>다음</button></div>
+    <div className="ledger">
+      <div className="row split"><button className="ghost month-nav nav-icon" aria-label="이전 달" onClick={() => shift(-1)}>‹</button><b>{month.replace('-', '년 ')}월</b><button className="ghost month-nav nav-icon" aria-label="다음 달" onClick={() => shift(1)}>›</button></div>
       <p className="sub">{list.length}건 · 내역 합계 {won(sum(list))}</p>
       {list.length === 0 && <p className="empty">이 달에는 내역이 없어요.</p>}
       {list.map((e) => <EntryRow key={e.id} e={e} onClick={() => open({ k: 'entry', id: e.id })} />)}
@@ -167,7 +167,7 @@ function Ledger({ st, today, open }: { st: State; today: string; open: (s: Sheet
         <button className="main soft" onClick={() => fileRef.current?.click()}>{templateFile ? `양식: ${templateFile.name}` : '회사 양식 선택'}</button>
         <button className="main" onClick={exportTemplate} disabled={!templateFile}>내보내기</button>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -303,7 +303,7 @@ function Settings({ st, set, open, user, authReady }: { st: State; set: Set; ope
   const patch = (p: Partial<State['settings']>) => set((x) => ({ ...x, settings: { ...x.settings, ...p } }))
   const [hd, setHd] = useState('')
   return (
-    <>
+    <div className="settings">
       <h1 className="month">설정</h1>
       <h2>로그인과 동기화</h2>
       {!firebaseReady && <p className="sub">Firebase 환경변수를 넣으면 구글 로그인과 기기 간 동기화를 사용할 수 있어요.</p>}
@@ -345,7 +345,7 @@ function Settings({ st, set, open, user, authReady }: { st: State; set: Set; ope
       <label className="fld">연차 총량<input type="number" inputMode="decimal" defaultValue={s.annualLeaveTotal} onBlur={(e) => patch({ annualLeaveTotal: Number(e.target.value) || 0 })} /></label>
       <label className="fld">사용한 연차<input type="number" inputMode="decimal" defaultValue={s.annualLeaveUsed} onBlur={(e) => patch({ annualLeaveUsed: Number(e.target.value) || 0 })} /></label>
       <p className="sub">잔여 연차: {Math.max(0, s.annualLeaveTotal - s.annualLeaveUsed).toFixed(1)}일</p>
-    </>
+    </div>
   )
 }
 
@@ -358,7 +358,7 @@ function Calendar({ st, open }: { st: State; open: (d: string) => void }) {
   for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) cells.push(`${y}-${p2(m + 1)}-${p2(i)}`)
   return (
     <div className="cal">
-      <div className="row split"><button className="ghost" onClick={() => setOff(off - 1)}>이전</button><b>{y}년 {m + 1}월</b><button className="ghost" onClick={() => setOff(off + 1)}>다음</button></div>
+      <div className="row split"><button className="ghost month-nav nav-icon" aria-label="이전 달" onClick={() => setOff(off - 1)}>‹</button><b>{y}년 {m + 1}월</b><button className="ghost month-nav nav-icon" aria-label="다음 달" onClick={() => setOff(off + 1)}>›</button></div>
       <div className="grid">
         {WEEK.map((w) => <span key={w} className="wk">{w}</span>)}
         {cells.map((d, i) => {
@@ -400,11 +400,19 @@ function EntrySheet({ st, set, id, today, close }: { st: State; set: Set; id?: s
     })
     close()
   }
+
+  const merchantOptions = Array.from(new Set([
+    ...Object.keys(st.memory),
+    ...st.entries.map((e) => e.merchant).filter(Boolean),
+  ])).filter((name) => !merchant.trim() || name.toLowerCase().includes(merchant.trim().toLowerCase())).slice(0, 6)
+
   return (
     <>
       <div className="row split"><h2>{cur ? '내역 수정' : '내역 입력'}</h2><button className="ghost" onClick={close}>닫기</button></div>
       <label className="fld">금액<input type="number" inputMode="numeric" autoFocus value={amount} onChange={(e) => { setAmount(e.target.value); auto(e.target.value, merchant) }} /></label>
-      <label className="fld">가맹점 (선택)<input type="text" value={merchant} onChange={(e) => { setMerchant(e.target.value); auto(amount, e.target.value) }} /></label>
+      <label className="fld">가맹점 (선택)<input type="text" value={merchant} onChange={(e) => { setMerchant(e.target.value); auto(amount, e.target.value) }} />
+        {merchantOptions.length > 0 && <div className="merchant-suggest">{merchantOptions.map((name) => <button key={name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setMerchant(name); auto(amount, name); setTouched(true) }}>{name}</button>)}</div>}
+      </label>
       <label className="fld">날짜<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <div className="fld">항목<div className="seg">{['식대', '음료'].map((v) => <button key={v} className={item === v ? 'on' : ''} onClick={() => pick(v)}>{v}</button>)}</div></div>
       <label className="fld">적요<input type="text" value={memo} onChange={(e) => { setMemo(e.target.value); setTouched(true) }} /></label>

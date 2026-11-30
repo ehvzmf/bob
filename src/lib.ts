@@ -85,8 +85,10 @@ export function planImport(rows: CardRow[], entries: Entry[]) {
   for (const r of rows) {
     const dup = entries.find((e) => e.src === 'card' && !used.has(e.id) && e.date === r.date && e.amount === r.amount && e.merchant === r.merchant)
     if (dup) { used.add(dup.id); plan.push({ row: r, status: 'dup', join: false }); continue }
-    const mg = entries.find((e) => e.src === 'manual' && !used.has(e.id) && e.date === r.date && e.amount === r.amount)
-    if (mg) { used.add(mg.id); plan.push({ row: r, status: 'merge', target: mg, join: true }); continue }
+    const exact = entries.find((e) => e.src === 'manual' && !used.has(e.id) && e.date === r.date && e.amount === r.amount)
+    if (exact) { used.add(exact.id); plan.push({ row: r, status: 'merge', target: exact, join: true }); continue }
+    const sameDate = entries.find((e) => e.src === 'manual' && !used.has(e.id) && e.date === r.date)
+    if (sameDate) { used.add(sameDate.id); plan.push({ row: r, status: 'merge', target: sameDate, join: true }); continue }
     const mb = entries.find((e) => e.src === 'manual' && !used.has(e.id) && (e.date === r.date || (e.amount === r.amount && gap(e.date, r.date) <= 2)))
     if (mb) { used.add(mb.id); plan.push({ row: r, status: 'maybe', target: mb, join: false }); continue }
     plan.push({ row: r, status: 'new', join: false })
