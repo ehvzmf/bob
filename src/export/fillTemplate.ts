@@ -8,118 +8,163 @@ export async function buildExportWorkbook(entries: Entry[], file: File, meta: Ex
   const sheet = zip.file('xl/worksheets/sheet1.xml')
   if (!sheet) throw new Error('템플릿 시트를 찾을 수 없어요.')
 
-  let xml = await sheet.async('string')
+  const parser = new DOMParser()
+  const xml = await sheet.async('string')
+  const doc = parser.parseFromString(xml, 'application/xml')
+  if (doc.querySelector('parsererror')) throw new Error('템플릿 XML을 읽지 못했어요.')
+
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+  const sheetData = doc.getElementsByTagNameNS(ns, 'sheetData')[0]
+  if (!sheetData) throw new Error('템플릿의 sheetData를 찾지 못했어요.')
+
   const [year, month] = meta.month.split('-').map(Number)
   const monthName = `${month}월 법인카드 사용내역서`
   const period = `기     간   :    ${year} / ${String(month).padStart(2, '0')} / 01  ~  ${year} / ${String(month).padStart(2, '0')} / ${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`
 
-  xml = replaceInlineCell(xml, 'B2', monthName, '25')
-  xml = replaceInlineCell(xml, 'B3', meta.submitterName, '28')
-  xml = replaceInlineCell(xml, 'E3', period, '30')
+  setInline(doc, ns, 'B2', monthName)
+  setInline(doc, ns, 'B3', meta.submitterName)
+  setInline(doc, ns, 'E3', period)
 
   const sorted = entries.slice().sort((a, b) => a.date.localeCompare(b.date))
   const neededRows = Math.max(30, sorted.length)
-  if (neededRows > 30) xml = extendTemplateRows(xml, 35, 35 + (neededRows - 30), 34)
+  const extraRows = neededRows - 30
+  const totalRow = 35 + extraRows
 
-  const dataEndRow = 4 + neededRows
-  for (let rowNo = 5; rowNo <= dataEndRow; rowNo++) {
+  if (extraRows > 0) {
+    const source = findRow(doc, ns, 34)
+    const oldTotal = findRow(doc, ns, 35)
+    if (!source || !oldTotal) throw new Error('템플릿의 기본 행 구조를 찾지 못했어요.')
+
+    for (let rowNo = 35; rowNo < 35 + extraRows; rowNo++) {
+      const clone = source.cloneNode(true) as Element
+      clone.setAttribute('r', String(rowNo))
+      clone.querySelectorAll('*').forEach((node) => {
+        if (node.hasAttribute('r')) {
+          const ref = node.getAttribute('r')?.replace(/\d+$/, String(rowNo))
+          if (ref) node.setAttribute('r', ref)
+        }
+      })
+      sheetData.insertBefore(clone, oldTotal)
+    }
+
+    const totalClone = oldTotal.cloneNode(true) as Element
+    totalClone.setAttribute('r', String(totalRow))
+    totalClone.querySelectorAll('*').forEach((node) => {
+      if (node.hasAttribute('r')) {
+        const ref = node.getAttribute('r')?.replace(/\d+$/, String(totalRow))
+        if (ref) node.setAttribute('r', ref)
+      }
+    })
+    sheetData.replaceChild(totalClone, oldTotal)
+  }
+
+  for (let rowNo = 5; rowNo <= 4 + neededRows; rowNo++) {
     const entry = sorted[rowNo - 5]
-    xml = replaceNumericCell(xml, rowNo, 'B', entry ? String(rowNo - 4) : '')
-    xml = replaceNumericCell(xml, rowNo, 'C', entry ? toExcelDateNumber(entry.date).toString() : '')
-    xml = replaceInlineCell(xml, `D${rowNo}`, entry?.merchant || '', getStyle(xml, `D${rowNo}`) || '8')
-    xml = replaceNumericCell(xml, rowNo, 'E', entry ? String(entry.amount) : '')
-    xml = replaceInlineCell(xml, `F${rowNo}`, entry?.item || '', getStyle(xml, `F${rowNo}`) || '10')
-    xml = replaceInlineCell(xml, `G${rowNo}`, entry ? meta.accountTitle : '', getStyle(xml, `G${rowNo}`) || '10')
-    xml = replaceInlineCell(xml, `H${rowNo}`, '', getStyle(xml, `H${rowNo}`) || '11')
-    xml = replaceInlineCell(xml, `I${rowNo}`, entry?.memo || '', getStyle(xml, `I${rowNo}`) || '22')
+    setNumber(doc, ns, `B${rowNo}`, entry ? String(rowNo - 4) : '')
+    setNumber(doc, ns, `C${rowNo}`, entry ? String(toExcelDateNumber(entry.date)) : '')
+    setInline(doc, ns, `D${rowNo}`, entry?.merchant || '')
+    setNumber(doc, ns, `E${rowNo}`, entry ? String(entry.amount) : '')
+    setInline(doc, ns, `F${rowNo}`, entry?.item || '')
+    setInline(doc, ns, `G${rowNo}`, entry ? meta.accountTitle : '')
+    setInline(doc, ns, `H${rowNo}`, '')
+    setInline(doc, ns, `I${rowNo}`, entry?.memo || '')
   }
 
-  const totalRow = dataEndRow + 1
-  if (neededRows === 30) xml = moveTotalRow(xml, 35, totalRow)
-  xml = xml.replace(/SUM\(E5:E34\)/g, `SUM(E5:E${dataEndRow})`)
-  xml = xml.replace(/<x:autoFilter ref="B4:I35"/, `<x:autoFilter ref="B4:I${totalRow}"`)
-  xml = xml.replace(/<x:definedName name="_xlnm\._FilterDatabase"[^>]*>'202501'!\$B\$4:\$I\$35<\/x:definedName>/, (m) => m.replace(/\$I\$35/g, `$I$${totalRow}`))
-  xml = xml.replace(/<x:mergeCell ref="G35:I35"/, `<x:mergeCell ref="G${totalRow}:I${totalRow}"`)
-  xml = xml.replace(/<x:mergeCell ref="B35:F35"/, `<x:mergeCell ref="B${totalRow}:F${totalRow}"`)
-  xml = xml.replace(/ref="B2:I35"/, `ref="B2:I${totalRow}"`)
-
-  zip.file('xl/worksheets/sheet1.xml', xml)
-
-  const workbook = zip.file('xl/workbook.xml')
-  if (workbook) {
-    let workbookXml = await workbook.async('string')
-    workbookXml = workbookXml.replace(/<x:sheet name="[^"]*"/, `<x:sheet name="${meta.month.replace('-', '')}"`)
-    if (/fullCalcOnLoad="/.test(workbookXml)) workbookXml = workbookXml.replace(/fullCalcOnLoad="[^"]*"/, 'fullCalcOnLoad="1"')
-    else workbookXml = workbookXml.replace(/<x:calcPr/, '<x:calcPr fullCalcOnLoad="1"')
-    workbookXml = workbookXml.replace(/\$A\$1:\$J\$39/g, `$A$1:$J$${totalRow + 4}`)
-    zip.file('xl/workbook.xml', workbookXml)
+  const total = findRow(doc, ns, totalRow)
+  if (total) {
+    const formula = total.querySelector('c[r="G' + totalRow + '"] f')
+      ?? total.getElementsByTagNameNS(ns, 'f')[0]
+    if (formula) {
+      formula.textContent = `SUM(E5:E${4 + neededRows})`
+      const v = formula.parentElement?.getElementsByTagNameNS(ns, 'v')[0]
+      v?.remove()
+    }
   }
 
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  updateWorksheetRef(doc, ns, 'dimension', 'ref', `B2:I${totalRow}`)
+  updateWorksheetRef(doc, ns, 'autoFilter', 'ref', `B4:I${totalRow}`)
+
+  doc.querySelectorAll('mergeCell').forEach((node) => {
+    const ref = node.getAttribute('ref')
+    if (ref === 'B35:F35') node.setAttribute('ref', `B${totalRow}:F${totalRow}`)
+    if (ref === 'G35:I35') node.setAttribute('ref', `G${totalRow}:I${totalRow}`)
+  })
+
+  doc.querySelectorAll('definedName').forEach((node) => {
+    const text = node.textContent ?? ''
+    if (node.getAttribute('name') === '_xlnm._FilterDatabase') {
+      node.textContent = `'${meta.month.replace('-', '')}'!$B$4:$I$${totalRow}`
+    } else if (text.includes('$A$1:$J$39')) {
+      node.textContent = text.replace('$A$1:$J$39', `$A$1:$J$${totalRow + 4}`)
+    }
+  })
+
+  const serializer = new XMLSerializer()
+  zip.file('xl/worksheets/sheet1.xml', serializer.serializeToString(doc))
+
+  const workbookFile = zip.file('xl/workbook.xml')
+  if (workbookFile) {
+    const workbookDoc = parser.parseFromString(await workbookFile.async('string'), 'application/xml')
+    const calc = workbookDoc.getElementsByTagNameNS(ns, 'calcPr')[0]
+    if (calc) {
+      calc.setAttribute('fullCalcOnLoad', '1')
+      calc.setAttribute('forceFullCalc', '1')
+    }
+    const sheetNode = workbookDoc.getElementsByTagNameNS(ns, 'sheet')[0]
+    sheetNode?.setAttribute('name', meta.month.replace('-', ''))
+    zip.file('xl/workbook.xml', serializer.serializeToString(workbookDoc))
+  }
+
+  const blob = await zip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
   downloadBlob(blob, filename)
 }
 
-function extendTemplateRows(xml: string, originalTotalRow: number, finalTotalRow: number, originalDataEndRow: number) {
-  const row34 = extractRow(xml, originalDataEndRow)
-  if (!row34) return xml
-  const cloneCount = finalTotalRow - originalTotalRow
-  const clones: string[] = []
-  for (let i = 0; i < cloneCount; i++) {
-    const sourceRow = 34
-    const targetRow = 35 + i
-    clones.push(cloneRow(row34, sourceRow, targetRow))
+function findRow(doc: Document, ns: string, rowNo: number) {
+  return Array.from(doc.getElementsByTagNameNS(ns, 'row')).find((row) => row.getAttribute('r') === String(rowNo)) ?? null
+}
+
+function findCell(doc: Document, ns: string, ref: string) {
+  return Array.from(doc.getElementsByTagNameNS(ns, 'c')).find((cell) => cell.getAttribute('r') === ref) ?? null
+}
+
+function setInline(doc: Document, ns: string, ref: string, text: string) {
+  const cell = findCell(doc, ns, ref)
+  if (!cell) return
+  cell.setAttribute('t', 'inlineStr')
+  cell.removeAttribute('v')
+  cell.querySelectorAll('f, v, is').forEach((node) => node.remove())
+  const is = doc.createElementNS(ns, 'is')
+  const t = doc.createElementNS(ns, 't')
+  t.textContent = text
+  is.appendChild(t)
+  cell.appendChild(is)
+}
+
+function setNumber(doc: Document, ns: string, ref: string, value: string) {
+  const cell = findCell(doc, ns, ref)
+  if (!cell) return
+  cell.removeAttribute('t')
+  cell.querySelectorAll('is, f').forEach((node) => node.remove())
+  let v = cell.getElementsByTagNameNS(ns, 'v')[0]
+  if (!v) {
+    v = doc.createElementNS(ns, 'v')
+    cell.appendChild(v)
   }
-  return xml.replace(/<x:row r="35"/, `${clones.join('')}<x:row r="${finalTotalRow}"`)
+  v.textContent = value
 }
 
-function extractRow(xml: string, rowNo: number) {
-  const match = xml.match(new RegExp(`<x:row r="${rowNo}"[\\s\\S]*?<\/x:row>`, 'm'))
-  return match?.[0]
-}
-
-function cloneRow(rowXml: string, sourceRow: number, targetRow: number) {
-  let clone = rowXml.replace(/<x:row r="34"/, `<x:row r="${targetRow}"`).replace(/spans="[^"]*"/, `spans="2:9"`)
-  clone = clone.replace(/r="([A-Z]+)34"/g, `r="$1${targetRow}"`)
-  return clone
-}
-
-function moveTotalRow(xml: string, oldRow: number, newRow: number) {
-  if (oldRow === newRow) return xml
-  const oldXml = extractRow(xml, oldRow)
-  if (!oldXml) return xml
-  const moved = oldXml.replace(/<x:row r="35"/, `<x:row r="${newRow}"`).replace(/r="([A-Z]+)35"/g, `r="$1${newRow}"`)
-  return xml.replace(oldXml, '').replace(/<\/x:sheetData>/, `${moved}</x:sheetData>`)
-}
-
-function replaceInlineCell(xml: string, ref: string, text: string, style = '10') {
-  const pattern = new RegExp(`<x:c r="${ref}"[^>]*(?:/>|>.*?</x:c>)`, 's')
-  const currentStyle = getStyle(xml, ref) || style
-  const replacement = text
-    ? `<x:c r="${ref}" s="${currentStyle}" t="inlineStr"><is><t>${escapeXml(text)}</t></is></x:c>`
-    : `<x:c r="${ref}" s="${currentStyle}"/>`
-  return xml.replace(pattern, replacement)
-}
-
-function replaceNumericCell(xml: string, row: number, col: string, value: string) {
-  const ref = `${col}${row}`
-  const pattern = new RegExp(`<x:c r="${ref}"[^>]*(?:/>|>.*?</x:c>)`, 's')
-  const style = getStyle(xml, ref) || '10'
-  const replacement = value ? `<x:c r="${ref}" s="${style}"><x:v>${value}</x:v></x:c>` : `<x:c r="${ref}" s="${style}"/>`
-  return xml.replace(pattern, replacement)
-}
-
-function getStyle(xml: string, ref: string) {
-  const match = xml.match(new RegExp(`<x:c r="${ref}"[^>]*s="(\d+)"`, 'm'))
-  return match?.[1] ?? ''
+function updateWorksheetRef(doc: Document, ns: string, tag: string, attr: string, value: string) {
+  const node = doc.getElementsByTagNameNS(ns, tag)[0]
+  if (node) node.setAttribute(attr, value)
 }
 
 function toExcelDateNumber(date: string) {
   const [y, m, d] = date.split('-').map(Number)
   return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000
-}
-
-function escapeXml(value: string) {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 }
 
 function downloadBlob(blob: Blob, filename: string) {
