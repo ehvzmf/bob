@@ -147,10 +147,6 @@ function Ledger({ st, today, open }: { st: State; today: string; open: (s: Sheet
       alert('설정에서 제출자 이름을 먼저 입력해 주세요.')
       return
     }
-    if (list.length > 30) {
-      alert('템플릿은 한 번에 30건까지만 내보낼 수 있어요.')
-      return
-    }
     if (!window.confirm(`${month.replace('-', '년 ')}월 내역 ${list.length}건을 엑셀로 내보낼까요?`)) return
     try {
       await buildExportWorkbook(list, templateFile, { month, submitterName: st.settings.submitterName, accountTitle: st.settings.accountTitle }, `corp-card-${month}.xlsx`)
