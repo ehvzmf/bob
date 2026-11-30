@@ -1,5 +1,5 @@
-:root{--bg:#F2F0EC;--card:#FFFDFC;--ink:#393937;--mut:#777873;--line:#DDDAD3;--acc:#7F817A;--accbg:#E8E8E2;--warn:#A96A54;--on:#FFFDFC}
-@media (prefers-color-scheme:dark){:root{--bg:#1C1D1B;--card:#292A27;--ink:#EFEFEA;--mut:#B1B2AC;--line:#41423E;--acc:#BFC1B8;--accbg:#363832;--warn:#D39A84;--on:#1C1D1B}}
+:root{--bg:#F4F2EE;--card:#FFFDFB;--ink:#403F3A;--mut:#7A7971;--line:#DFDDD5;--acc:#8A8175;--accbg:#ECE8E1;--warn:#A76450;--on:#FFFDFB}
+@media (prefers-color-scheme:dark){:root{--bg:#1F1E1B;--card:#2C2A26;--ink:#F1EFE9;--mut:#B5B1A7;--line:#454139;--acc:#C5BCAF;--accbg:#3D3932;--warn:#D69B84;--on:#1F1E1B}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;line-height:1.5}
 .app{max-width:480px;margin:0 auto;min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom))}
