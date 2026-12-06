@@ -75,12 +75,19 @@ export async function buildExportWorkbook(entries: Entry[], file: File, meta: Ex
 
   const total = findRow(doc, ns, totalRow)
   if (total) {
-    const formula = total.querySelector('c[r="G' + totalRow + '"] f')
-      ?? total.getElementsByTagNameNS(ns, 'f')[0]
-    if (formula) {
+    const formulaCell = findCell(doc, ns, `G${totalRow}`)
+    if (formulaCell) {
+      formulaCell.setAttribute('s', String(koreanStyles.totalStyle))
+      let formula = formulaCell.getElementsByTagNameNS(ns, 'f')[0]
+      if (!formula) formula = doc.createElementNS(ns, 'f')
       formula.textContent = `SUM(E5:E${4 + neededRows})`
-      const v = formula.parentElement?.getElementsByTagNameNS(ns, 'v')[0]
-      v?.remove()
+      if (!formula.parentElement) formulaCell.insertBefore(formula, formulaCell.getElementsByTagNameNS(ns, 'v')[0] ?? null)
+      let cache = formulaCell.getElementsByTagNameNS(ns, 'v')[0]
+      if (!cache) {
+        cache = doc.createElementNS(ns, 'v')
+        formulaCell.appendChild(cache)
+      }
+      cache.textContent = String(sorted.reduce((sum, entry) => sum + entry.amount, 0))
     }
   }
 
@@ -184,7 +191,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 async function ensureKoreanStyles(zip: JSZip) {
   const file = zip.file('xl/styles.xml')
-  if (!file) return { dateStyle: 7, amountStyle: 9 }
+  if (!file) return { dateStyle: 7, amountStyle: 9, totalStyle: 36 }
   const parser = new DOMParser()
   const doc = parser.parseFromString(await file.async('string'), 'application/xml')
   const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
@@ -206,11 +213,11 @@ async function ensureKoreanStyles(zip: JSZip) {
   }
 
   const dateFmt = ensureFmt(164, 'yyyy-mm-dd')
-  const amountFmt = ensureFmt(165, '#,##0"원"')
+  const amountFmt = ensureFmt(165, '[$₩-ko-KR]#,##0')
   const cellXfs = doc.getElementsByTagNameNS(ns, 'cellXfs')[0]
   if (!cellXfs) {
     zip.file('xl/styles.xml', new XMLSerializer().serializeToString(doc))
-    return { dateStyle: 7, amountStyle: 9 }
+    return { dateStyle: 7, amountStyle: 9, totalStyle: 36 }
   }
 
   const addStyle = (sourceIndex: number, numFmtId: number) => {
@@ -226,6 +233,7 @@ async function ensureKoreanStyles(zip: JSZip) {
 
   const dateStyle = addStyle(7, dateFmt)
   const amountStyle = addStyle(9, amountFmt)
+  const totalStyle = addStyle(36, amountFmt)
   zip.file('xl/styles.xml', new XMLSerializer().serializeToString(doc))
-  return { dateStyle, amountStyle }
+  return { dateStyle, amountStyle, totalStyle }
 }
