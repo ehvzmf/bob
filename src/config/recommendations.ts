@@ -100,25 +100,13 @@ export function pickMealSuggestion(amount: number, entries: Entry[] = [], seed =
   const menuPool = [...tier.menuPool]
 
   if (cafeCount >= 3) {
-    messagePool.unshift('최근 커피·카페가 많아서, 오늘은 든든한 한 끼가 좋겠어요.')
     menuPool.unshift('제육볶음', '김치찌개', '덮밥')
   }
   if (heartyCount >= 4) {
-    messagePool.unshift('최근 푸짐한 식사 위주라서, 오늘은 가볍게 정리해볼까요?')
     menuPool.unshift('샐러드', '브런치', '김밥')
   }
   if (amount >= 25000 && tier.id !== 'luxury') {
-    messagePool.unshift('오늘은 한 끼를 제대로 즐길 수 있는 날이에요.')
-  }
-  if (topCafe && tier.id !== 'tight') {
-    messagePool.unshift(`최근 자주 가신 ${topCafe}에서의 여운이 남아있네요. 가볍게 한 끼 어때요?`)
-    menuPool.unshift('샌드위치', '커피', '도시락')
-  }
-  if (heartyCount >= 2) {
-    messagePool.unshift('밥을 든든하게 먹었어요. 커피 한 잔이 생각나는 날이에요.')
-  }
-  if (topCafe) {
-    messagePool.push(`요즘 자주 가는 곳은 ${topCafe}예요. 오늘도 부담 없이 들러볼까요?`)
+    menuPool.unshift('브런치', '파스타', '정식')
   }
 
   const index = Math.abs((seed + Math.round(amount)) % messagePool.length)

@@ -113,7 +113,7 @@ function Home({ st, today, open }: { st: State; today: string; open: (s: Sheet) 
       <section className="suggestion-card">
         <div className="row split"><p className="cap">예산 상태 · {mealSuggestion.tier}</p><button className="icon-btn" aria-label="다른 추천" onClick={() => setSeed((n) => n + 1)}>↻</button></div>
         <p className="suggestion-msg">{mealSuggestion.message}</p>
-        <p className="sub">추천 메뉴: {mealSuggestion.menu}{mealSuggestion.topCafe ? ` · 자주 가는 카페: ${mealSuggestion.topCafe}` : ''}</p>
+        <p className="sub">추천 메뉴: {mealSuggestion.menu}</p>
       </section>
       <h2>최근 내역</h2>
       {recent.length === 0 && <p className="empty">아직 내역이 없어요. 첫 내역을 입력해보세요.</p>}
