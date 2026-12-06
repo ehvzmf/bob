@@ -61,7 +61,7 @@ export default function App() {
     <div className="app">
       <main>
         {tab === 'home' && <Home st={st} today={today} open={setSheet} />}
-        {tab === 'ledger' && <Ledger st={st} today={today} open={setSheet} />}
+        {tab === 'ledger' && <Ledger st={st} today={today} open={setSheet} sheetOpen={sheet !== null} />}
         {tab === 'import' && <Import st={st} set={setSt} />}
         {tab === 'settings' && <Settings st={st} set={setSt} open={setSheet} user={user} authReady={authReady} />}
       </main>
@@ -131,7 +131,7 @@ function EntryRow({ e, onClick }: { e: Entry; onClick: () => void }) {
   )
 }
 
-function Ledger({ st, today, open }: { st: State; today: string; open: (s: Sheet) => void }) {
+function Ledger({ st, today, open, sheetOpen }: { st: State; today: string; open: (s: Sheet) => void; sheetOpen: boolean }) {
   const [month, setMonth] = useState(today.slice(0, 7))
   const [templateFile, setTemplateFile] = useState<File | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -162,11 +162,11 @@ function Ledger({ st, today, open }: { st: State; today: string; open: (s: Sheet
       <p className="sub">{list.length}건 · 내역 합계 {won(sum(list))}</p>
       {list.length === 0 && <p className="empty">이 달에는 내역이 없어요.</p>}
       {list.map((e) => <EntryRow key={e.id} e={e} onClick={() => open({ k: 'entry', id: e.id })} />)}
-      <div className="export-bar">
+      {!sheetOpen && <div className="export-bar">
         <input ref={fileRef} type="file" accept=".xlsx" style={{ display: 'none' }} onChange={(e) => { const file = e.target.files?.[0] ?? null; setTemplateFile(file); if (file) saveTemplate(file).catch(() => undefined) }} />
         <button className="main soft" onClick={() => fileRef.current?.click()}>{templateFile ? `양식: ${templateFile.name}` : '회사 양식 선택'}</button>
         <button className="main" onClick={exportTemplate} disabled={!templateFile}>내보내기</button>
-      </div>
+      </div>}
     </div>
   )
 }
