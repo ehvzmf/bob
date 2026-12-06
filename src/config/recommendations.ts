@@ -93,9 +93,30 @@ function recentPatterns(entries: Entry[]) {
   return { recent, cafeCount, heartyCount, topCafe }
 }
 
-export function pickMealSuggestion(amount: number, entries: Entry[] = [], seed = 0) {
+export type RecommendationContext = { weekend: boolean; todayMealCount: number }
+
+export function pickMealSuggestion(amount: number, entries: Entry[] = [], seed = 0, context?: RecommendationContext) {
+  if (context?.weekend) {
+    const weekendMessages = context.todayMealCount > 0
+      ? ['주말 식사는 여유 있게 골라볼까요?', '오늘은 집밥이나 외식 중 편한 쪽으로 가볼까요?', '주말엔 식사에 조금 여유를 줘도 좋아요.']
+      : ['주말엔 집밥이나 맛집 하나 어때요?', '오늘은 외식이나 배달로 한 끼 여유 있게 즐겨보세요.', '주말 식사는 편한 메뉴로 가볍게 골라볼까요?']
+    const weekendMenus = context.todayMealCount > 0
+      ? ['외식', '브런치', '집밥', '배달']
+      : ['브런치', '외식', '배달', '집밥']
+    const index = Math.abs((seed + Math.round(amount)) % weekendMessages.length)
+    const menuIndex = Math.abs((seed + Math.round(amount * 3)) % weekendMenus.length)
+    return {
+      title: fallbackMealSuggestion.title,
+      summary: '주말에는 예산과 상관없이 선택이 좀 더 자유로운 날이에요.',
+      tier: resolveTier(amount).label,
+      message: weekendMessages[index],
+      menu: weekendMenus[menuIndex],
+      topCafe: '',
+    }
+  }
+
   const tier = resolveTier(amount)
-  const { cafeCount, heartyCount, topCafe } = recentPatterns(entries)
+  const { cafeCount, heartyCount } = recentPatterns(entries)
   const messagePool = [...tier.messagePool]
   const menuPool = [...tier.menuPool]
 
@@ -118,6 +139,6 @@ export function pickMealSuggestion(amount: number, entries: Entry[] = [], seed =
     tier: tier.label,
     message: messagePool[index],
     menu: menuPool[menuIndex],
-    topCafe,
+    topCafe: '',
   }
 }

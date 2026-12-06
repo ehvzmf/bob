@@ -92,8 +92,9 @@ function Home({ st, today, open }: { st: State; today: string; open: (s: Sheet) 
   const off = offReason(today, st.settings)
   const leaveAhead = st.leaves.filter((l) => l.date >= today && l.date.startsWith(month) && !l.useCard).length
   const [seed, setSeed] = useState(0)
+  const todayMealCount = st.entries.filter((e) => e.date === today && (e.item === '식대' || e.item === '음료')).length
   const todaySpent = sum(st.entries.filter((e) => e.date === today && !e.reflected))
-  const mealSuggestion = pickMealSuggestion(Math.max(per, 0), st.entries, seed)
+  const mealSuggestion = pickMealSuggestion(Math.max(per, 0), st.entries, seed, { weekend: off === '주말', todayMealCount })
   return (
     <>
       <h1 className="month">{Number(month.slice(5))}월 {off ? `· 오늘은 ${off}` : ''}</h1>
